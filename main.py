@@ -214,6 +214,77 @@ def auto_save_template(screen: np.ndarray, cx: int, cy: int, base_name: str):
 
 
 # ─────────────────────────────────────────────────
+#  Séquence d'initialisation au démarrage
+# ─────────────────────────────────────────────────
+
+def startup_sequence():
+    """
+    Séquence exécutée une seule fois au lancement du bot :
+      1. Ouvre Dragon City
+      2. Appuie 5 fois sur Retour (pour fermer d'éventuels menus/pubs résiduels)
+      3. Cherche le template du menu de pubs et clique dessus s'il est trouvé
+      4. Clique sur la position fixe X:938 Y:958 (bouton d'accès aux pubs)
+    """
+    print("\n[INIT] ── Séquence de démarrage ──────────────────────")
+
+    # ── Étape 1 : Ouvrir Dragon City ─────────────────────────────
+    print(f"[INIT] 1/4 — Ouverture de Dragon City ({Config.DRAGON_CITY_PACKAGE})...")
+    subprocess.run(
+        [
+            "adb", "-s", Config.ADB_HOST, "shell",
+            "monkey", "-p", Config.DRAGON_CITY_PACKAGE,
+            "-c", "android.intent.category.LAUNCHER", "1"
+        ],
+        capture_output=True
+    )
+    print("[INIT]      ✅ Commande de lancement envoyée.")
+    print(f"[INIT]      ⏳ Attente du chargement du jeu ({Config.STARTUP_WAIT}s)...")
+    time.sleep(Config.STARTUP_WAIT)
+
+    # ── Étape 2 : 5 × touche Retour ──────────────────────────────
+    print("[INIT] 2/4 — Appui sur Retour × 5...")
+    for i in range(1, Config.BACK_PRESS_COUNT + 1):
+        press_back()
+        print(f"[INIT]      Retour {i}/{Config.BACK_PRESS_COUNT}")
+        time.sleep(Config.BACK_PRESS_INTERVAL)
+    print("[INIT]      ✅ Touches Retour envoyées.")
+    time.sleep(Config.BACK_PRESS_INTERVAL)
+
+    # ── Étape 3 : Recherche du template de menu ───────────────────
+    print("[INIT] 3/4 — Recherche du template de menu de pubs...")
+    screen = take_screenshot()
+
+    menu_found = False
+    if screen is not None:
+        for template_path in Config.OPEN_MENU_TEMPLATE:
+            if not os.path.exists(template_path):
+                print(f"[INIT]      ⚠️  Template introuvable sur disque : {template_path}")
+                continue
+
+            found, cx, cy, score = find_template_multiscale(screen, template_path)
+            if found:
+                name = os.path.basename(template_path)
+                print(f"[INIT]      ✅ Template [{name}] trouvé à ({cx},{cy}) — confiance: {score:.2f}")
+                tap(cx, cy)
+                menu_found = True
+                time.sleep(1.0)
+                break
+
+        if not menu_found:
+            print("[INIT]      ℹ️  Aucun template de menu détecté — étape ignorée.")
+    else:
+        print("[INIT]      ⚠️  Screenshot indisponible — étape ignorée.")
+
+    # ── Étape 4 : Clic sur la position fixe (938, 958) ───────────
+    print("[INIT] 4/4 — Clic sur la position fixe (938, 958)...")
+    tap(938, 958)
+    print("[INIT]      ✅ Clic envoyé.")
+    time.sleep(2.0)
+
+    print("[INIT] ── Séquence de démarrage terminée ─────────────\n")
+
+
+# ─────────────────────────────────────────────────
 #  Boucle principale
 # ─────────────────────────────────────────────────
 
@@ -276,6 +347,10 @@ def run():
     print(f"[CONFIG] Intervalle de scan    : {Config.CHECK_INTERVAL}s")
     print(f"[CONFIG] Seuil de confiance    : {Config.THRESHOLD}")
     print(f"[CONFIG] Host ADB              : {Config.ADB_HOST}")
+
+    # ── Séquence d'initialisation ─────────────────────────────────
+    startup_sequence()
+
     print("\n[BOT] Surveillance active... (Ctrl+C pour arrêter)\n")
 
     stats = {"ads_closed": 0, "scans": 0, "errors": 0}

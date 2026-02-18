@@ -17,6 +17,17 @@ def _load_templates() -> list[str]:
 
 
 class Config:
+    # ── Sequence de démarrage ────────────────────────────────────────────
+    # temps d'attente pour que le jeu se lance en secondes 
+    STARTUP_WAIT = 30.0
+
+    # nombre de retour en arrière
+    BACK_PRESS_COUNT = 5
+
+    # temps d'attente entre chaque retour en arrière
+    BACK_PRESS_INTERVAL = 2.0
+
+    
 
     # ── Connexion ADB ────────────────────────────────────────────
     # Port par défaut de BlueStacks 5. Autres ports courants : 5556, 5565, 5575
